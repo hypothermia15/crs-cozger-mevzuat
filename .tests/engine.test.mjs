@@ -376,3 +376,80 @@ test('test_kaynakca_25_and_vaka_12_balanced_distribution', () => {
   });
   assert.deepEqual(sikSayac, { 0: 3, 1: 3, 2: 3, 3: 3 });
 });
+
+test('test_ram_evde_egitim_requires_kademe_and_zero_week_guard', () => {
+  // Kademe secilmeden ("") 14 hafta girildiginde kurgusal "10 ders saati" basilmamali!
+  const kademesiz = M.degerlendirRamBepSinav({
+    kademe: '',
+    gereksinimler: ['kronik-tibbi-evde'],
+    cozgerDurumu: 'var',
+    raporHaftaMetin: '14',
+    hedefSinav: 'yok',
+    seciliUyarlamalar: [],
+  });
+  assert.equal(kademesiz.gecerli, true);
+  assert.equal(kademesiz.evdeEgitimDurumu, 'kademe-bekleniyor');
+  assert.equal(kademesiz.asgariDersSaati, null);
+  assert.ok(!/10 ders saati/.test(kademesiz.yerlestirmeOnerisi));
+  assert.ok(kademesiz.uyarilar.some((u) => /öğretim kademesi/i.test(u)));
+
+  // "0" hafta -> <12 hafta oldugu icin 'sure-yetersiz' donmeli
+  const sifirHafta = M.degerlendirRamBepSinav({
+    kademe: 'ortaokul',
+    gereksinimler: [],
+    cozgerDurumu: 'var',
+    raporHaftaMetin: '0',
+    hedefSinav: 'yok',
+    seciliUyarlamalar: [],
+  });
+  assert.equal(sifirHafta.gecerli, true);
+  assert.equal(sifirHafta.evdeEgitimDurumu, 'sure-yetersiz');
+});
+
+test('test_hesaplaOlayYasi_rejects_conflicting_dual_mode_inputs', () => {
+  const cakisik = M.hesaplaOlayYasi({
+    yasMetin: '16',
+    dogumTarihi: '15.05.2012',
+    olayTarihi: '14.05.2024',
+  });
+  assert.equal(cakisik.gecerli, false);
+  assert.equal(cakisik.durum, 'gecersiz');
+});
+
+test('test_adli_no_unverified_dogrulandi_and_tck32_eski_rapor_guards_plus_balthazard_percent', () => {
+  const varsayilanOnUc = M.degerlendirAdliCrs({
+    yasGirdi: { yasMetin: '13,5' },
+    algilamaGelismis: 'evet',
+    yonlendirmeGelismis: 'evet',
+  });
+  assert.equal(varsayilanOnUc.gecerli, true);
+  assert.ok(
+    !/bütünlüğü doğrulandı/i.test(varsayilanOnUc.adliKanaatTaslagi),
+    'Teyit edilmemis gecmis zamanli "dogrulandi" beyani yer almamali'
+  );
+  assert.match(varsayilanOnUc.adliKanaatTaslagi, /doğrulanmalıdır/i);
+
+  const tck32VeYetenek = M.degerlendirAdliCrs({
+    yasGirdi: { yasMetin: '13,5' },
+    algilamaGelismis: 'evet',
+    yonlendirmeGelismis: 'evet',
+    tck32Kuskusu: true,
+  });
+  assert.match(tck32VeYetenek.kusurYetenegi, /TCK md\. 32/i);
+
+  const eskiRaporVeYetenek = M.degerlendirAdliCrs({
+    yasGirdi: { yasMetin: '13,5' },
+    algilamaGelismis: 'evet',
+    yonlendirmeGelismis: 'evet',
+    oncekiSuclarRaporuVar: true,
+  });
+  assert.match(eskiRaporVeYetenek.kusurYetenegi, /somut fiil/i);
+
+  // Mobil kullanicilar "%50, %40" yazdiginda da Balthazard temiz ayristirilmali
+  const yuzdeli = M.hesaplaBalthazardVeGecis({
+    yasMetin: '18',
+    oranlarMetin: '%50, %40',
+  });
+  assert.equal(yuzdeli.gecerli, true);
+  assert.equal(yuzdeli.birlesikOran, 70);
+});

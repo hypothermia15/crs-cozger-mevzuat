@@ -470,6 +470,18 @@
     const yasStr = g.yasMetin !== undefined && g.yasMetin !== null ? String(g.yasMetin).trim() : '';
     const ayStr = g.ayMetin !== undefined && g.ayMetin !== null ? String(g.ayMetin).trim() : '';
 
+    if ((dtStr || otStr) && (yasStr || ayStr)) {
+      return {
+        gecerli: false,
+        durum: 'gecersiz',
+        tamYil: null,
+        tamAy: null,
+        tamGun: null,
+        ondalikYas: null,
+        hata: 'Doğrudan olay yaşı (yıl/ay) ile takvim farkı (GG.AA.YYYY) aynı anda girilemez; lütfen yalnızca bir yöntemi kullanınız.',
+      };
+    }
+
     if (dtStr || otStr) {
       if (!dtStr || !otStr) {
         return {
@@ -1007,11 +1019,16 @@
     let evdeEgitimDurumu = 'istek-yok';
     let asgariDersSaati = null;
 
-    if (hafta !== null && hafta > 0) {
+    if (hafta !== null) {
       if (hafta < 12) {
         evdeEgitimDurumu = 'sure-yetersiz';
         uyarilar.push(
           `MEB Özel Eğitim Hizmetleri Yönetmeliği Madde 14: Evde eğitim hizmeti için en az 12 hafta süreyle örgün eğitim kurumundan doğrudan yararlanamayacağını belirten sağlık kurulu raporu gerekir (girilen: ${hafta} hafta — yasal eşiğin altında; geçici devamsızlık/telafi ve okul BEP desteği planlanmalıdır).`
+        );
+      } else if (!kademe) {
+        evdeEgitimDurumu = 'kademe-bekleniyor';
+        uyarilar.push(
+          'MEB Madde 14 Evde Eğitim Hesabı İçin Öğretim Kademesi Seçiniz: Haftalık asgari ders saati (okul öncesi/ilkokul/ortaokul ≥10 saat; genel lise ve mesleki lise 9. sınıf ≥16 saat) ile mesleki lise 10–12. sınıf atölye kısıtı öğretim kademesine göre belirlenir.'
         );
       } else if (kademe === 'lise-meslek-10-12') {
         evdeEgitimDurumu = 'meslek-ust-sinif-kisiti';
@@ -1041,6 +1058,9 @@
       'En az kısıtlayıcı eğitim ortamı ilkesi doğrultusunda Tam Zamanlı Kaynaştırma/Bütünleştirme yoluyla eğitim, okul BEP Geliştirme Birimi toplantısı ve gereğinde Destek Eğitim Odası.';
     if (evdeEgitimDurumu === 'uygun') {
       yerlestirmeOnerisi = `MEB Madde 14 Evde Eğitim Hizmeti uygunluk çerçevesi (≥12 hafta sağlık kurulu raporu + RAM/İl-İlçe Özel Eğitim Hizmetleri Kurulu kararı; haftada en az ${asgariDersSaati} ders saati ve tedavi bitiminde kademeli okula dönüş planı).`;
+    } else if (evdeEgitimDurumu === 'kademe-bekleniyor') {
+      yerlestirmeOnerisi =
+        'MEB Madde 14 evde eğitim asgari ders saati (≥10 veya ≥16 saat) ve mesleki lise kademe uygunluğunun belirlenmesi için lütfen öğretim kademesini seçiniz.';
     } else if (gereksinimler.includes('bilissel-uyarlama') && cozgerDurumu === 'var') {
       yerlestirmeOnerisi =
         'RAM Özel Eğitim Değerlendirme Kurulunca uyum işlevselliğine göre Tam Zamanlı Kaynaştırma + BEP + Destek Eğitim Odası veya Özel Eğitim Sınıfı / Uygulama Okulu kademesi değerlendirmesi.';
@@ -1251,9 +1271,19 @@
         kusurYetenegi =
           'İşlediği iddia edilen somut fiilin hukuki anlam ve sonuçlarını algılama veya bu fiille ilgili davranışlarını yönlendirme yeteneğinin yeterince gelişmemiş olduğu (her iki yetenek birlikte arandığından ceza sorumluluğunun bulunmadığı — CMK md. 223/3-a; çocuklara özgü güvenlik tedbiri değerlendirilmesi).';
       } else if (algilama === 'evet' && yonlendirme === 'evet') {
-        kusurYetenegi = g.sirEksik
-          ? 'Ön klinik izlenimde algılama ve yönlendirme gelişmiş görünmekle birlikte SİR ve dava dosyası tamamlanmadan kesin kanaat bildirilmemesi önerilir.'
-          : 'İstinad edilen somut fiilin hukuki anlam ve sonuçlarını algılama VE bu fiille ilgili davranışlarını yönlendirme yeteneğinin gelişmiş olduğu (TCK md. 31/2 indirimli ceza sorumluluğu rejimi).';
+        if (g.sirEksik || g.oncekiSuclarRaporuVar || tck32Kuskusu) {
+          const bekleyenler = [
+            g.sirEksik ? 'SİR ve dava dosyası celbi' : null,
+            g.oncekiSuclarRaporuVar ? 'somut fiile özgü bağımsız muayene' : null,
+            tck32Kuskusu ? 'TCK md. 32/1–2 akıl hastalığı/nörogelişimsel bozukluk incelemesi' : null,
+          ]
+            .filter(Boolean)
+            .join(', ');
+          kusurYetenegi = `Ön klinik izlenimde yaşa bağlı algılama ve yönlendirme gelişmiş görünmekle birlikte (${bekleyenler}) tamamlanmadan kesin kusur yeteneği kanaati bildirilmemesi önerilir.`;
+        } else {
+          kusurYetenegi =
+            'İstinad edilen somut fiilin hukuki anlam ve sonuçlarını algılama VE bu fiille ilgili davranışlarını yönlendirme yeteneğinin gelişmiş olduğu (TCK md. 31/2 indirimli ceza sorumluluğu rejimi).';
+        }
       } else {
         kusurYetenegi =
           'Somut fiile ilişkin hem (1) hukuki anlam ve sonuçları algılama hem de (2) davranışlarını yönlendirme yeteneği birlikte değerlendirilmektedir (henüz seçim yapılmadı).';
@@ -1279,7 +1309,7 @@
       `Klinik-Adli Çerçeve (eski "farik ve mümeyyiz" kalıbı kullanılmaz): ${kusurYetenegi}`,
       yargitayUyarilari.length
         ? 'Usul ve Yargıtay Denetim Notları:\n' + yargitayUyarilari.map((u) => `  - ${u}`).join('\n')
-        : 'Usul Kontrolü: Somut fiil dosyası, SİR (5395 ÇKK md. 35) ve klinik muayene bütünlüğü doğrulandı.',
+        : 'Usul Hatırlatması (Bertizlioğlu & Çelik 2023): Kesin adli kanaat öncesi somut fiil soruşturma/dava dosyası, 5395 ÇKK md. 35 Sosyal İnceleme Raporu (SİR) ve klinik muayene bütünlüğü doğrulanmalıdır.',
       ckkMetinleri.length
         ? '5395 Sayılı ÇKK md. 5 Kapsamında Önerilen Koruyucu ve Destekleyici Tedbirler:\n' + ckkMetinleri.map((m) => `  - ${m}`).join('\n')
         : '5395 Sayılı ÇKK md. 5 Tedbir Önerisi: Henüz seçilmedi.',
@@ -1387,7 +1417,8 @@
         };
       }
       for (const p of parcalar) {
-        if (!/^\d{1,3}$/.test(p)) {
+        const temiz = p.replace(/^%|%$/g, '');
+        if (!/^\d{1,3}$/.test(temiz)) {
           return {
             gecerli: false,
             durum: 'gecersiz',
@@ -1402,7 +1433,7 @@
             gecisNotu: '',
           };
         }
-        const val = Number(p);
+        const val = Number(temiz);
         if (val < 0 || val > 100) {
           return {
             gecerli: false,
@@ -1920,16 +1951,24 @@
 
       const kart = $('#ram-sonuc-kart');
       const notEl = $('#ram-not-cikti');
-      if (!kart || !notEl) return;
+      if (!kart || !notEl) return res;
 
       if (!res.gecerli) {
         kart.innerHTML = `<div class="sonuc-kutu seviye-sari"><strong>Girdi Kontrol Uyarısı:</strong> ${escHtml(res.hata)}</div>`;
         notEl.textContent = `[GİRDİ KONTROL UYARISI]\n${res.hata}`;
-        return;
+        if ($('#a4-yerlestirme-ozet')) {
+          $('#a4-yerlestirme-ozet').textContent = `Girdi Kontrol Uyarısı: ${res.hata}`;
+        }
+        if ($('#a4-sinav-evde-ozet')) {
+          $('#a4-sinav-evde-ozet').textContent = `Lütfen yazdırmadan önce geçersiz alanı düzeltiniz: ${res.hata}`;
+        }
+        return res;
       }
 
       const sariDurum =
-        res.evdeEgitimDurumu === 'sure-yetersiz' || res.evdeEgitimDurumu === 'meslek-ust-sinif-kisiti';
+        res.evdeEgitimDurumu === 'sure-yetersiz' ||
+        res.evdeEgitimDurumu === 'kademe-bekleniyor' ||
+        res.evdeEgitimDurumu === 'meslek-ust-sinif-kisiti';
       const seviye = res.durum === 'veri-bekleniyor' ? '' : sariDurum ? 'seviye-sari' : 'seviye-yesil';
       const evdeMetin =
         res.evdeEgitimDurumu === 'uygun'
@@ -1975,6 +2014,7 @@
           ? ekBilgi.join(' ')
           : 'Okul PDR servisi ve sınıf/branş öğretmenleriyle BEP Geliştirme Birimi toplantısı planlanması önerilir.';
       }
+      return res;
     }
 
     for (const sel of ['#ram-kademe', '#ram-cozger-durumu', '#ram-sinav']) {
@@ -1988,7 +2028,11 @@
       panoyaKopyala($('#ram-not-cikti'), $('#ram-kopya-durum'))
     );
     $('#ram-yazdir')?.addEventListener('click', () => {
-      guncelleRam();
+      const son = guncelleRam();
+      if (!son || !son.gecerli) {
+        $('#ram-hafta')?.focus();
+        return;
+      }
       if (typeof window !== 'undefined' && typeof window.print === 'function') {
         window.print();
       }
@@ -2071,8 +2115,23 @@
       notEl.textContent = res.adliKanaatTaslagi;
     }
 
-    for (const sel of ['#adli-yas', '#adli-ay', '#adli-dogum-tarihi', '#adli-olay-tarihi']) {
-      $(sel)?.addEventListener('input', guncelleAdli);
+    for (const sel of ['#adli-yas', '#adli-ay']) {
+      $(sel)?.addEventListener('input', () => {
+        if (($(sel)?.value || '').trim()) {
+          if ($('#adli-dogum-tarihi')) $('#adli-dogum-tarihi').value = '';
+          if ($('#adli-olay-tarihi')) $('#adli-olay-tarihi').value = '';
+        }
+        guncelleAdli();
+      });
+    }
+    for (const sel of ['#adli-dogum-tarihi', '#adli-olay-tarihi']) {
+      $(sel)?.addEventListener('input', () => {
+        if (($(sel)?.value || '').trim()) {
+          if ($('#adli-yas')) $('#adli-yas').value = '';
+          if ($('#adli-ay')) $('#adli-ay').value = '';
+        }
+        guncelleAdli();
+      });
     }
     for (const sel of ['#adli-algilama', '#adli-yonlendirme']) {
       $(sel)?.addEventListener('change', guncelleAdli);

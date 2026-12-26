@@ -221,7 +221,19 @@ assert.match(a4Metin, /Hekim Kaşe \/ İmza/);
 $('#ram-yazdir').click();
 assert.equal(yazdirCagrildi, 1, 'A4 yazdır düğmesi window.print() çağırmalı');
 
-// 5. Modül 3 (Adli ÇRS — TCK 31-33, Sağır-Dilsiz +3 Yaş ve SIFIR Ham Tarih Sızıntısı)
+// Geçersiz hafta girildiğinde A4 çıktısındaki eski veri temizlenmeli ve window.print() engellenmeli
+input('#ram-hafta', '250');
+assert.ok(!text('#yazdir-okul-rehberlik').includes('16 ders saati'), 'Geçersiz girdide A4 üzerinde eski ders saati kalmamalı');
+$('#ram-yazdir').click();
+assert.equal(yazdirCagrildi, 1, 'Geçersiz girdide window.print() çağrılmamalı');
+$('#ram-sifirla').click();
+
+// iOS Safari ayırıcı engeli olmaması için tarih ve çoklu oran alanları inputmode="text" olmalı
+assert.equal($('#adli-dogum-tarihi').getAttribute('inputmode'), 'text');
+assert.equal($('#adli-olay-tarihi').getAttribute('inputmode'), 'text');
+assert.equal($('#gecis-oranlar').getAttribute('inputmode'), 'text');
+
+// 5. Modül 3 (Adli ÇRS — TCK 31-33, Sağır-Dilsiz +3 Yaş, Çift Mod Otomatik Temizleme ve SIFIR Ham Tarih Sızıntısı)
 go('#/adli-crs');
 input('#adli-dogum-tarihi', '15.05.2012');
 input('#adli-olay-tarihi', '20.06.2026');
@@ -235,6 +247,14 @@ assert.match(text('#adli-sonuc-kart'), /31\/1/);
 assert.ok(!text('#adli-not-cikti').includes('15.05.2012'), 'Ham doğum tarihi taslağa sızmamalı');
 assert.ok(!text('#adli-not-cikti').includes('20.06.2026'), 'Ham olay tarihi taslağa sızmamalı');
 assert.ok($('#adli-istismar-kutu a[href="https://hypothermia15.github.io/cocuk-istismari-bildirim/"]'));
+
+// Takvim modundan doğrudan yaş (#adli-yas) alanına geçildiğinde eski takvim tarihleri gölgeleme yapmamalı
+check('#adli-sagir-dilsiz', false);
+input('#adli-yas', '16');
+assert.equal($('#adli-dogum-tarihi').value, '', 'Doğrudan yaş girildiğinde doğum tarihi temizlenmeli');
+assert.equal($('#adli-olay-tarihi').value, '', 'Doğrudan yaş girildiğinde olay tarihi temizlenmeli');
+assert.match(text('#adli-sonuc-kart'), /31\/3/);
+
 $('#adli-sifirla').click();
 assert.equal($('#adli-dogum-tarihi').value, '');
 assert.equal($('#adli-olay-tarihi').value, '');
