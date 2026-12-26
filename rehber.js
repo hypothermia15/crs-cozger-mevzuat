@@ -1495,8 +1495,785 @@
     };
   }
 
+  function escHtml(str) {
+    return String(str === undefined || str === null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function normTr(str) {
+    return String(str || '')
+      .replace(/İ/g, 'i')
+      .replace(/I/g, 'i')
+      .replace(/ı/g, 'i')
+      .toLowerCase()
+      .replace(/ğ/g, 'g')
+      .replace(/ü/g, 'u')
+      .replace(/ş/g, 's')
+      .replace(/ö/g, 'o')
+      .replace(/ç/g, 'c');
+  }
+
   function initDom() {
-    // Task 3 kapsamında DOM bağlaması tamamlanacaktır (.tests/regression.mjs RED doğrulaması sonrası).
+    if (!document || !document.getElementById('icerik')) return;
+
+    const $ = (s) => document.querySelector(s);
+    const all = (s) => Array.from(document.querySelectorAll(s));
+    const STORAGE_KEY = 'crs_mevzuat_ui';
+    const FONT_SIRASI = ['small', 'normal', 'large', 'xlarge'];
+    const TEMALAR = ['light', 'sepia', 'dark'];
+
+    let uiTercih = { tema: 'light', yaziBoyutu: 'normal' };
+    try {
+      const ham = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+      if (ham) {
+        const parsed = JSON.parse(ham);
+        if (parsed && TEMALAR.includes(parsed.tema)) uiTercih.tema = parsed.tema;
+        if (parsed && FONT_SIRASI.includes(parsed.yaziBoyutu)) uiTercih.yaziBoyutu = parsed.yaziBoyutu;
+      }
+    } catch (_) {
+      // Çevrimdışı / gizli sekme erişim kısıtında varsayılan tema korunur.
+    }
+
+    function uygulaUiTercih(kaydet) {
+      document.documentElement.dataset.theme = uiTercih.tema;
+      document.documentElement.dataset.font = uiTercih.yaziBoyutu;
+      for (const btn of all('[data-set-theme]')) {
+        const aktif = btn.getAttribute('data-set-theme') === uiTercih.tema;
+        btn.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      }
+      if (kaydet && typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ tema: uiTercih.tema, yaziBoyutu: uiTercih.yaziBoyutu })
+          );
+        } catch (_) {
+          // Depolama engelliyse sessizce geç.
+        }
+      }
+    }
+    uygulaUiTercih(false);
+
+    for (const btn of all('[data-set-theme]')) {
+      btn.addEventListener('click', () => {
+        const yeni = btn.getAttribute('data-set-theme');
+        if (TEMALAR.includes(yeni)) {
+          uiTercih.tema = yeni;
+          uygulaUiTercih(true);
+        }
+      });
+    }
+
+    const btnKucult = $('#yazi-kucult');
+    const btnBuyut = $('#yazi-buyut');
+    if (btnKucult) {
+      btnKucult.addEventListener('click', () => {
+        const idx = FONT_SIRASI.indexOf(uiTercih.yaziBoyutu);
+        uiTercih.yaziBoyutu = FONT_SIRASI[Math.max(0, idx - 1)];
+        uygulaUiTercih(true);
+      });
+    }
+    if (btnBuyut) {
+      btnBuyut.addEventListener('click', () => {
+        const idx = FONT_SIRASI.indexOf(uiTercih.yaziBoyutu);
+        uiTercih.yaziBoyutu = FONT_SIRASI[Math.min(FONT_SIRASI.length - 1, idx + 1)];
+        uygulaUiTercih(true);
+      });
+    }
+
+    const menuDugme = $('#menu-dugme');
+    const yanNav = $('#yan');
+    if (menuDugme && yanNav) {
+      menuDugme.addEventListener('click', () => {
+        const acik = yanNav.classList.toggle('acik');
+        menuDugme.setAttribute('aria-expanded', acik ? 'true' : 'false');
+      });
+    }
+
+    // Yönlendirme (8 görünüm)
+    const ROTALAR = new Set([
+      'giris',
+      'cozger-kurul',
+      'ram-bep-sinav',
+      'adli-crs',
+      'gecis-18-yas',
+      'pusula',
+      'test',
+      'kaynakca',
+    ]);
+
+    function uygulaRota() {
+      const ham = typeof location !== 'undefined' && location.hash ? location.hash : '#/';
+      const temiz = ham.replace(/^#\/?/, '').trim();
+      const anahtar = ROTALAR.has(temiz) ? temiz : 'giris';
+      for (const v of all('.view')) {
+        v.classList.toggle('aktif', v.id === `v-${anahtar}`);
+      }
+      for (const b of all('.yan-bag')) {
+        b.classList.toggle('aktif', b.getAttribute('data-nav') === anahtar);
+      }
+      if (yanNav && menuDugme && yanNav.classList.contains('acik')) {
+        yanNav.classList.remove('acik');
+        menuDugme.setAttribute('aria-expanded', 'false');
+      }
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo(0, 0);
+      }
+    }
+
+    function git(hedef) {
+      const h = hedef === 'giris' ? '#/' : `#/${hedef}`;
+      if (typeof location !== 'undefined') location.hash = h;
+      uygulaRota();
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('hashchange', uygulaRota);
+    }
+
+    // Arama dizini
+    const ARAMA_DIZINI = [
+      {
+        hedef: 'cozger-kurul',
+        baslik: 'Modül 01 · ÇÖZGER Sağlık Kurulu & Çoklu Alan Masası',
+        anahtar: 'cozger okgv bogv ogv ogy ek-1 ek-2 ek-3 madde 8/1-g madde 15/1 agir engellilik otizm osb zihinsel yetersizlik oog dil konusma icf-cy 30692 itiraz hakem hastane',
+      },
+      {
+        hedef: 'ram-bep-sinav',
+        baslik: 'Modül 02 · RAM, BEP, Evde Eğitim & Tek Sayfa A4 Okul Formu',
+        anahtar: 'ram bep kaynastirma destek egitim odasi evde egitim madde 14 12 hafta 10 ders 16 ders meslek lisesi lgs yks ekpss osym ek sure tek kisilik salon okuyucu a4 okul veli pdr',
+      },
+      {
+        hedef: 'adli-crs',
+        baslik: 'Modül 03 · Adli ÇRS: TCK md. 31–33 & 5395 ÇKK Tedbirleri',
+        anahtar: 'adli suca suruklenen cocuk tck 31 tck 32 tck 33 sagir ve dilsiz +3 yas farik mumeyyiz algilama yonlendirme cmk 223/3-a 5395 ckk sir sosyal inceleme yargitay bozma tmk 11 12 istismar',
+      },
+      {
+        hedef: 'gecis-18-yas',
+        baslik: 'Modül 04 · 17→18 Yaş Erişkin Geçiş, Balthazard & TMK 419/3',
+        anahtar: '18 yas gecis eriskin engelli raporu balthazard tam bagimli madde 11/6 3 ay vasi vesayet velayet tmk 405 tmk 419/3 destekli karar verme 2022 ayligi evde bakim otv',
+      },
+      {
+        hedef: 'pusula',
+        baslik: '30 Saniyelik Mevzuat & Kurul Pusulası',
+        anahtar: 'pusula hizli yonlendirme karar agaci senaryo',
+      },
+      {
+        hedef: 'test',
+        baslik: '12 Kurul, RAM & Adli ÇRS Vaka Sınavı',
+        anahtar: 'vaka sinavi test asistan uzmanlik sorulari',
+      },
+      {
+        hedef: 'kaynakca',
+        baslik: '25 Hakemli Crossref DOI & Resmî Mevzuat Kaynakçası',
+        anahtar: 'kaynakca doi resmi gazete bozduman guller bertizlioglu steinberg grisso lovett sireci shogren white',
+      },
+    ];
+
+    const araInput = $('#ara');
+    const araSonuc = $('#arama-sonuclari');
+    if (araInput && araSonuc) {
+      araInput.addEventListener('input', () => {
+        const q = normTr(araInput.value.trim());
+        if (!q) {
+          araSonuc.innerHTML = '';
+          araSonuc.hidden = true;
+          return;
+        }
+        const eslesen = ARAMA_DIZINI.filter(
+          (item) => normTr(item.baslik).includes(q) || normTr(item.anahtar).includes(q)
+        );
+        if (!eslesen.length) {
+          araSonuc.innerHTML = '<div class="yardim">Eşleşen mevzuat modülü bulunamadı.</div>';
+          araSonuc.hidden = false;
+          return;
+        }
+        araSonuc.innerHTML = eslesen
+          .map(
+            (item) =>
+              `<button type="button" class="ara-oge" data-go="${escHtml(item.hedef)}">${escHtml(item.baslik)}</button>`
+          )
+          .join('');
+        araSonuc.hidden = false;
+        for (const b of Array.from(araSonuc.querySelectorAll('[data-go]'))) {
+          b.addEventListener('click', () => {
+            const h = b.getAttribute('data-go');
+            araInput.value = '';
+            araSonuc.innerHTML = '';
+            araSonuc.hidden = true;
+            git(h);
+          });
+        }
+      });
+    }
+
+    async function panoyaKopyala(preEl, durumEl) {
+      if (!preEl) return;
+      const metin = preEl.textContent || '';
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(metin);
+          if (durumEl) durumEl.textContent = 'Kimliksiz taslak panoya kopyalandı.';
+          return;
+        }
+        throw new Error('clipboard_unavailable');
+      } catch (_) {
+        try {
+          if (typeof window !== 'undefined' && window.getSelection) {
+            window.getSelection()?.selectAllChildren(preEl);
+          }
+        } catch (__) {
+          // Seçim desteklenmiyorsa sessiz geç.
+        }
+        if (durumEl) durumEl.textContent = 'Metin seçildi; Ctrl+C / Cmd+C ile kopyalayabilirsiniz.';
+      }
+    }
+
+    // MODÜL 1: ÇÖZGER KURULU DOM BAĞLAMASI
+    const alanSeciciler = [
+      '#cozger-alan-bilissel',
+      '#cozger-alan-crs',
+      '#cozger-alan-dil',
+      '#cozger-alan-diger',
+    ];
+    const duzeySecenekHtml = COZGER_DUZEYLERI_8.map(
+      (d) => `<option value="${d.kod}"${d.kod === 0 ? ' selected' : ''}>${d.kod} — ${escHtml(d.ad)} (${escHtml(d.ek3Oran)})</option>`
+    ).join('');
+    for (const sel of alanSeciciler) {
+      const el = $(sel);
+      if (el) el.innerHTML = duzeySecenekHtml;
+    }
+
+    const ek1ListeEl = $('#cozger-ek1-listesi');
+    if (ek1ListeEl) {
+      ek1ListeEl.innerHTML = EK1_ONERILER_10.map(
+        (x) =>
+          `<div class="onay-satir"><input type="checkbox" id="cb-${escHtml(x.id)}" data-ek1-kutu="${escHtml(x.id)}"><label for="cb-${escHtml(x.id)}">${escHtml(x.ad)}</label></div>`
+      ).join('');
+    }
+
+    const ek3TabloEl = $('#cozger-ek3-tablo');
+    if (ek3TabloEl) {
+      ek3TabloEl.innerHTML = COZGER_DUZEYLERI_8.map(
+        (d) =>
+          `<tr><td><code>${d.kod}</code></td><td>${escHtml(d.ad)}</td><td><strong>${escHtml(d.ek3Oran)}</strong></td><td>${d.agirEngelli ? '<strong>Evet (md. 15/1)</strong>' : 'Hayır'}</td><td>${escHtml(d.hakOzeti)}</td></tr>`
+      ).join('');
+    }
+
+    const sablonCiplerEl = $('#cozger-sablon-cipler');
+    const sablonNotEl = $('#cozger-sablon-not');
+    if (sablonCiplerEl) {
+      sablonCiplerEl.innerHTML = COZGER_SABLONLAR_10.map(
+        (s) =>
+          `<button type="button" class="cip" data-cozger-sablon="${escHtml(s.id)}">${escHtml(s.ad)}</button>`
+      ).join('');
+    }
+
+    function guncelleCozger() {
+      const ek1Secili = all('[data-ek1-kutu]')
+        .filter((c) => c.checked)
+        .map((c) => c.getAttribute('data-ek1-kutu'));
+      const res = degerlendirCozgerKurul({
+        yasMetin: $('#cozger-yas')?.value || '',
+        alanlar: {
+          bilissel: Number($('#cozger-alan-bilissel')?.value || 0),
+          crs: Number($('#cozger-alan-crs')?.value || 0),
+          dil: Number($('#cozger-alan-dil')?.value || 0),
+          diger: Number($('#cozger-alan-diger')?.value || 0),
+        },
+        ek1Secili,
+        sureTipi: $('#cozger-sure-tipi')?.value || 'sureli',
+        sureYil: $('#cozger-sure-yil')?.value || '',
+      });
+
+      const kart = $('#cozger-sonuc-kart');
+      const notEl = $('#cozger-not-cikti');
+      if (!kart || !notEl) return;
+
+      if (!res.gecerli) {
+        kart.innerHTML = `<div class="sonuc-kutu seviye-sari"><strong>Girdi Kontrol Uyarısı:</strong> ${escHtml(res.hata)}</div>`;
+        notEl.textContent = `[GİRDİ KONTROL UYARISI]\n${res.hata}`;
+        return;
+      }
+      if (res.durum === 'veri-bekleniyor') {
+        kart.innerHTML =
+          '<div class="sonuc-kutu"><strong>Veri Bekleniyor:</strong> Yukarıdan sık kullanılan bir ÇRS klinik şablonu seçiniz veya 4 özel gereksinim alanından en az birinde düzey belirleyiniz.</div>';
+        notEl.textContent = res.kurulNotu;
+        return;
+      }
+
+      const seviyeSinif = res.agirEngelli ? 'seviye-kirmizi' : res.enUstKod >= 1 ? 'seviye-yesil' : '';
+      const uyariHtml = res.uyarilar.length
+        ? '<ul>' + res.uyarilar.map((u) => `<li>${escHtml(u)}</li>`).join('') + '</ul>'
+        : '';
+      kart.innerHTML = `<div class="sonuc-kutu ${seviyeSinif}">
+        <p><strong>Nihai ÇÖZGER Düzeyi:</strong> ${escHtml(res.duzeyBilgisi.ad)} · <strong>Ek-3 Uyum Karşılığı:</strong> ${escHtml(res.duzeyBilgisi.ek3Oran)}</p>
+        <p><strong>Madde 15/1 Ağır Engellilik:</strong> ${res.agirEngelli ? 'EVET (Ağır Engelli kapsamında değerlendirilir)' : 'Hayır'} · <strong>Çoklu Alan (md. 8/1-g):</strong> ${res.cokluAlan ? 'Evet (Toplanmaz / en üst düzey esas alındı)' : 'Hayır'}</p>
+        <p>${escHtml(res.duzeyBilgisi.hakOzeti)}</p>
+        ${uyariHtml}
+      </div>`;
+      notEl.textContent = res.kurulNotu;
+    }
+
+    if (sablonCiplerEl) {
+      for (const btn of Array.from(sablonCiplerEl.querySelectorAll('[data-cozger-sablon]'))) {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-cozger-sablon');
+          const sablon = COZGER_SABLONLAR_10.find((s) => s.id === id);
+          if (!sablon) return;
+          for (const b of Array.from(sablonCiplerEl.querySelectorAll('.cip'))) {
+            b.classList.toggle('aktif', b === btn);
+          }
+          $('#cozger-alan-bilissel').value = String(sablon.alanlar.bilissel);
+          $('#cozger-alan-crs').value = String(sablon.alanlar.crs);
+          $('#cozger-alan-dil').value = String(sablon.alanlar.dil);
+          $('#cozger-alan-diger').value = String(sablon.alanlar.diger);
+          const ek1Set = new Set(sablon.ek1);
+          for (const cb of all('[data-ek1-kutu]')) {
+            cb.checked = ek1Set.has(cb.getAttribute('data-ek1-kutu'));
+          }
+          if (sablonNotEl) sablonNotEl.textContent = sablon.klinikNot;
+          guncelleCozger();
+        });
+      }
+    }
+
+    for (const sel of ['#cozger-yas', '#cozger-sure-yil']) {
+      $(sel)?.addEventListener('input', guncelleCozger);
+    }
+    for (const sel of ['#cozger-sure-tipi', ...alanSeciciler]) {
+      $(sel)?.addEventListener('change', guncelleCozger);
+    }
+    for (const cb of all('[data-ek1-kutu]')) {
+      cb.addEventListener('change', guncelleCozger);
+    }
+    $('#cozger-kopyala')?.addEventListener('click', () =>
+      panoyaKopyala($('#cozger-not-cikti'), $('#cozger-kopya-durum'))
+    );
+    $('#cozger-sifirla')?.addEventListener('click', () => {
+      if ($('#cozger-yas')) $('#cozger-yas').value = '';
+      if ($('#cozger-sure-tipi')) $('#cozger-sure-tipi').value = 'sureli';
+      if ($('#cozger-sure-yil')) $('#cozger-sure-yil').value = '';
+      for (const sel of alanSeciciler) {
+        if ($(sel)) $(sel).value = '0';
+      }
+      for (const cb of all('[data-ek1-kutu]')) cb.checked = false;
+      for (const b of all('#cozger-sablon-cipler .cip')) b.classList.remove('aktif');
+      if (sablonNotEl) sablonNotEl.textContent = '';
+      if ($('#cozger-kopya-durum')) $('#cozger-kopya-durum').textContent = '';
+      guncelleCozger();
+    });
+    guncelleCozger();
+
+    // MODÜL 2: RAM, BEP, EVDE EĞİTİM & TEK SAYFA A4 VELİ/OKUL REHBERLİK FORMU
+    const ramBepListeEl = $('#ram-bep-listesi');
+    if (ramBepListeEl) {
+      ramBepListeEl.innerHTML = BEP_UYARLAMALARI_10.map(
+        (u) =>
+          `<div class="onay-satir"><input type="checkbox" id="cb-bep-${escHtml(u.id)}" data-bep-uyarlama="${escHtml(u.id)}"><label for="cb-bep-${escHtml(u.id)}">${escHtml(u.ad)}</label></div>`
+      ).join('');
+    }
+
+    const KADEME_GORUNUR = {
+      '': 'Öğretim kademesi seçilmedi',
+      'okul-oncesi': 'Okul Öncesi (36–72 ay erken çocukluk / anaokulu)',
+      ilkokul: 'İlkokul (1–4. sınıf)',
+      ortaokul: 'Ortaokul (5–8. sınıf)',
+      'lise-genel': 'Genel Ortaöğretim (Anadolu / Fen / Sosyal Bilimler Lisesi)',
+      'lise-meslek-9': 'Mesleki ve Teknik Ortaöğretim — 9. Sınıf',
+      'lise-meslek-10-12': 'Mesleki ve Teknik Ortaöğretim — 10–12. Sınıf',
+      'ozel-egitim-lise': 'Özel Eğitim Lisesi / Özel Eğitim Uygulama Okulu',
+    };
+    const GEREKSINIM_GORUNUR = {
+      'dikkat-yurutucu': 'Dikkat, dürtü kontrolü ve yürütücü işlev desteği',
+      'oog-okuma-yazma-mat': 'Okuma, yazma ve matematiksel işlem uyarlaması',
+      'osb-iletisim-duyusal': 'Sosyal iletişim, geçiş yapılandırması ve duyusal düzenleme',
+      'bilissel-uyarlama': 'Sadeleştirilmiş müfredat ve somutlaştırılmış öğretim',
+      'tik-kaygi-duygudurum': 'Sınav/performans kaygısı, tik veya duygudurum dalgalanması desteği',
+      'kronik-tibbi-evde': 'Süreğen tıbbi/psikiyatrik tedavi nedeniyle evde/hastanede eğitim değerlendirmesi',
+    };
+
+    function guncelleRam() {
+      const kademe = $('#ram-kademe')?.value || '';
+      const cozgerDurumu = $('#ram-cozger-durumu')?.value || 'var';
+      const raporHaftaMetin = $('#ram-hafta')?.value || '';
+      const hedefSinav = $('#ram-sinav')?.value || 'yok';
+      const gereksinimler = all('[data-ram-gereksinim]')
+        .filter((c) => c.checked)
+        .map((c) => c.getAttribute('data-ram-gereksinim'));
+      const seciliUyarlamalar = all('[data-bep-uyarlama]')
+        .filter((c) => c.checked)
+        .map((c) => c.getAttribute('data-bep-uyarlama'));
+
+      const res = degerlendirRamBepSinav({
+        kademe,
+        gereksinimler,
+        cozgerDurumu,
+        raporHaftaMetin,
+        hedefSinav,
+        seciliUyarlamalar,
+      });
+
+      const kart = $('#ram-sonuc-kart');
+      const notEl = $('#ram-not-cikti');
+      if (!kart || !notEl) return;
+
+      if (!res.gecerli) {
+        kart.innerHTML = `<div class="sonuc-kutu seviye-sari"><strong>Girdi Kontrol Uyarısı:</strong> ${escHtml(res.hata)}</div>`;
+        notEl.textContent = `[GİRDİ KONTROL UYARISI]\n${res.hata}`;
+        return;
+      }
+
+      const sariDurum =
+        res.evdeEgitimDurumu === 'sure-yetersiz' || res.evdeEgitimDurumu === 'meslek-ust-sinif-kisiti';
+      const seviye = res.durum === 'veri-bekleniyor' ? '' : sariDurum ? 'seviye-sari' : 'seviye-yesil';
+      const evdeMetin =
+        res.evdeEgitimDurumu === 'uygun'
+          ? `<p><strong>MEB Madde 14 Evde Eğitim:</strong> Uygun (≥12 hafta rapor koşulu sağlandı · Haftalık en az <strong>${res.asgariDersSaati} ders saati</strong>).</p>`
+          : '';
+      const uyariHtml = res.uyarilar.length
+        ? '<ul>' + res.uyarilar.map((u) => `<li>${escHtml(u)}</li>`).join('') + '</ul>'
+        : '';
+      const sinavHtml = res.sinavTedbirleri.length
+        ? '<ul>' + res.sinavTedbirleri.map((s) => `<li>${escHtml(s)}</li>`).join('') + '</ul>'
+        : '';
+
+      kart.innerHTML = `<div class="sonuc-kutu ${seviye}">
+        <p><strong>Eğitsel Yerleştirme &amp; BEP Çerçevesi:</strong> ${escHtml(res.yerlestirmeOnerisi)}</p>
+        ${evdeMetin}
+        ${sinavHtml}
+        ${uyariHtml}
+        <p class="yardim">${escHtml(res.itirazBilgisi)}</p>
+      </div>`;
+      notEl.textContent = res.poliklinikEgitimNotu;
+
+      // Tek Sayfa A4 Veli & Okul Rehberlik Yönlendirme Formu senkronizasyonu (☑ / ☐)
+      if ($('#a4-kademe-ozet')) {
+        $('#a4-kademe-ozet').textContent = `Öğretim Kademesi: ${KADEME_GORUNUR[kademe] || 'Belirtilmedi'}`;
+      }
+      if ($('#a4-yerlestirme-ozet')) {
+        $('#a4-yerlestirme-ozet').textContent = `Önerilen Eğitsel Çerçeve: ${res.yerlestirmeOnerisi}`;
+      }
+      if ($('#a4-gereksinim-ozet')) {
+        $('#a4-gereksinim-ozet').textContent = gereksinimler.length
+          ? gereksinimler.map((r) => GEREKSINIM_GORUNUR[r]).join(' · ')
+          : 'Klinik izlem doğrultusunda sınıf içi bireyselleştirilmiş rehberlik ve pedagojik destek.';
+      }
+      const seciliSet = new Set(seciliUyarlamalar);
+      if ($('#a4-uyarlama-listesi')) {
+        $('#a4-uyarlama-listesi').innerHTML = BEP_UYARLAMALARI_10.map(
+          (u) => `<li>${seciliSet.has(u.id) ? '☑' : '☐'} ${escHtml(u.ad)}</li>`
+        ).join('');
+      }
+      if ($('#a4-sinav-evde-ozet')) {
+        const ekBilgi = [...res.sinavTedbirleri, ...res.uyarilar];
+        $('#a4-sinav-evde-ozet').textContent = ekBilgi.length
+          ? ekBilgi.join(' ')
+          : 'Okul PDR servisi ve sınıf/branş öğretmenleriyle BEP Geliştirme Birimi toplantısı planlanması önerilir.';
+      }
+    }
+
+    for (const sel of ['#ram-kademe', '#ram-cozger-durumu', '#ram-sinav']) {
+      $(sel)?.addEventListener('change', guncelleRam);
+    }
+    $('#ram-hafta')?.addEventListener('input', guncelleRam);
+    for (const cb of [...all('[data-ram-gereksinim]'), ...all('[data-bep-uyarlama]')]) {
+      cb.addEventListener('change', guncelleRam);
+    }
+    $('#ram-kopyala')?.addEventListener('click', () =>
+      panoyaKopyala($('#ram-not-cikti'), $('#ram-kopya-durum'))
+    );
+    $('#ram-yazdir')?.addEventListener('click', () => {
+      guncelleRam();
+      if (typeof window !== 'undefined' && typeof window.print === 'function') {
+        window.print();
+      }
+    });
+    $('#ram-sifirla')?.addEventListener('click', () => {
+      if ($('#ram-kademe')) $('#ram-kademe').value = '';
+      if ($('#ram-cozger-durumu')) $('#ram-cozger-durumu').value = 'var';
+      if ($('#ram-hafta')) $('#ram-hafta').value = '';
+      if ($('#ram-sinav')) $('#ram-sinav').value = 'yok';
+      for (const cb of [...all('[data-ram-gereksinim]'), ...all('[data-bep-uyarlama]')]) cb.checked = false;
+      if ($('#ram-kopya-durum')) $('#ram-kopya-durum').textContent = '';
+      guncelleRam();
+    });
+    guncelleRam();
+
+    // MODÜL 3: ADLİ ÇRS DOM BAĞLAMASI
+    const ckkListeEl = $('#adli-ckk-listesi');
+    if (ckkListeEl) {
+      ckkListeEl.innerHTML = CKK_TEDBIRLERI_5.map(
+        (t) =>
+          `<div class="onay-satir"><input type="checkbox" id="cb-ckk-${escHtml(t.id)}" data-ckk-tedbir="${escHtml(t.id)}"><label for="cb-ckk-${escHtml(t.id)}"><strong>${escHtml(t.md)}:</strong> ${escHtml(t.ad)}</label></div>`
+      ).join('');
+    }
+
+    function guncelleAdli() {
+      const istismarChecked = Boolean($('#adli-istismar-kuskusu')?.checked);
+      const istismarKutu = $('#adli-istismar-kutu');
+      if (istismarKutu) istismarKutu.hidden = !istismarChecked;
+
+      const ckkTedbirleri = all('[data-ckk-tedbir]')
+        .filter((c) => c.checked)
+        .map((c) => c.getAttribute('data-ckk-tedbir'));
+
+      const res = degerlendirAdliCrs({
+        yasGirdi: {
+          yasMetin: $('#adli-yas')?.value || '',
+          ayMetin: $('#adli-ay')?.value || '',
+          dogumTarihi: $('#adli-dogum-tarihi')?.value || '',
+          olayTarihi: $('#adli-olay-tarihi')?.value || '',
+        },
+        sagirDilsiz: Boolean($('#adli-sagir-dilsiz')?.checked),
+        tck32Kuskusu: Boolean($('#adli-tck32')?.checked),
+        erginKilinmaEvlenme: Boolean($('#adli-ergin-evlenme')?.checked),
+        sirEksik: Boolean($('#adli-sir-eksik')?.checked),
+        oncekiSuclarRaporuVar: Boolean($('#adli-eski-rapor')?.checked),
+        istismarMagduriyetKuskusu: istismarChecked,
+        algilamaGelismis: $('#adli-algilama')?.value || 'belirsiz',
+        yonlendirmeGelismis: $('#adli-yonlendirme')?.value || 'belirsiz',
+        ckkTedbirleri,
+      });
+
+      const kart = $('#adli-sonuc-kart');
+      const notEl = $('#adli-not-cikti');
+      if (!kart || !notEl) return;
+
+      if (!res.gecerli) {
+        kart.innerHTML = `<div class="sonuc-kutu seviye-sari"><strong>Yaş / Tarih Kontrol Uyarısı:</strong> ${escHtml(res.hata)}</div>`;
+        notEl.textContent = `[YAŞ / TARİH KONTROL UYARISI]\n${res.hata}`;
+        return;
+      }
+      if (res.durum === 'veri-bekleniyor') {
+        kart.innerHTML =
+          '<div class="sonuc-kutu"><strong>Veri Bekleniyor:</strong> Olay tarihindeki yaşı (ör. <code>13,5</code>) veya geçici takvim farkını (<code>GG.AA.YYYY</code>) giriniz.</div>';
+        notEl.textContent = res.adliKanaatTaslagi;
+        return;
+      }
+
+      const kirmiziBayrak = Boolean($('#adli-sir-eksik')?.checked || $('#adli-eski-rapor')?.checked);
+      const seviye = kirmiziBayrak ? 'seviye-kirmizi' : res.raporSorusuGerekli ? 'seviye-sari' : 'seviye-yesil';
+      const yasBilgi = `${res.yasSonucu.tamYil} yıl ${res.yasSonucu.tamAy} ay${res.yasSonucu.tamGun ? ` ${res.yasSonucu.tamGun} gün` : ''}`;
+      const uyarilarHtml = res.yargitayUyarilari.length
+        ? '<ul>' + res.yargitayUyarilari.map((u) => `<li>${escHtml(u)}</li>`).join('') + '</ul>'
+        : '';
+
+      kart.innerHTML = `<div class="sonuc-kutu ${seviye}">
+        <p><strong>Hesaplanan Olay Yaşı (yalnızca RAM'de):</strong> ${escHtml(yasBilgi)} · <strong>Uygulanacak Yasal Madde:</strong> ${escHtml(res.tckMaddesi)}</p>
+        <p><strong>Klinik-Adli Değerlendirme Çerçevesi:</strong> ${escHtml(res.kusurYetenegi)}</p>
+        ${uyarilarHtml}
+      </div>`;
+      notEl.textContent = res.adliKanaatTaslagi;
+    }
+
+    for (const sel of ['#adli-yas', '#adli-ay', '#adli-dogum-tarihi', '#adli-olay-tarihi']) {
+      $(sel)?.addEventListener('input', guncelleAdli);
+    }
+    for (const sel of ['#adli-algilama', '#adli-yonlendirme']) {
+      $(sel)?.addEventListener('change', guncelleAdli);
+    }
+    for (const cb of [
+      $('#adli-sagir-dilsiz'),
+      $('#adli-tck32'),
+      $('#adli-ergin-evlenme'),
+      $('#adli-sir-eksik'),
+      $('#adli-eski-rapor'),
+      $('#adli-istismar-kuskusu'),
+      ...all('[data-ckk-tedbir]'),
+    ]) {
+      cb?.addEventListener('change', guncelleAdli);
+    }
+    $('#adli-kopyala')?.addEventListener('click', () =>
+      panoyaKopyala($('#adli-not-cikti'), $('#adli-kopya-durum'))
+    );
+    $('#adli-sifirla')?.addEventListener('click', () => {
+      for (const sel of ['#adli-yas', '#adli-ay', '#adli-dogum-tarihi', '#adli-olay-tarihi']) {
+        if ($(sel)) $(sel).value = '';
+      }
+      for (const sel of ['#adli-algilama', '#adli-yonlendirme']) {
+        if ($(sel)) $(sel).value = 'belirsiz';
+      }
+      for (const cb of [
+        $('#adli-sagir-dilsiz'),
+        $('#adli-tck32'),
+        $('#adli-ergin-evlenme'),
+        $('#adli-sir-eksik'),
+        $('#adli-eski-rapor'),
+        $('#adli-istismar-kuskusu'),
+        ...all('[data-ckk-tedbir]'),
+      ]) {
+        if (cb) cb.checked = false;
+      }
+      if ($('#adli-kopya-durum')) $('#adli-kopya-durum').textContent = '';
+      guncelleAdli();
+    });
+    guncelleAdli();
+
+    // MODÜL 4: 18 YAŞ ERİŞKİN GEÇİŞ & BALTHAZARD DOM BAĞLAMASI
+    function guncelleGecis() {
+      const res = hesaplaBalthazardVeGecis({
+        yasMetin: $('#gecis-yas')?.value || '',
+        oranlarMetin: $('#gecis-oranlar')?.value || '',
+        tamBagimli: Boolean($('#gecis-tam-bagimli')?.checked),
+        ozbakimKararKapasitesi: $('#gecis-ehliyet')?.value || 'belirsiz',
+      });
+
+      const kart = $('#gecis-sonuc-kart');
+      const notEl = $('#gecis-not-cikti');
+      if (!kart || !notEl) return;
+
+      if (!res.gecerli) {
+        kart.innerHTML = `<div class="sonuc-kutu seviye-sari"><strong>Girdi Kontrol Uyarısı:</strong> ${escHtml(res.hata)}</div>`;
+        notEl.textContent = `[GİRDİ KONTROL UYARISI]\n${res.hata}`;
+        return;
+      }
+      if (res.durum === 'veri-bekleniyor') {
+        kart.innerHTML =
+          '<div class="sonuc-kutu"><strong>Veri Bekleniyor:</strong> Gencin yaşını (ör. <code>17,8</code>) ve/veya tahmini erişkin branş engel oranlarını (ör. <code>50, 40</code>) giriniz.</div>';
+        notEl.textContent = res.gecisNotu;
+        return;
+      }
+
+      const seviye =
+        res.gecisEvresi === 'aktif-pencere-3ay'
+          ? 'seviye-sari'
+          : res.birlesikOran !== null && res.birlesikOran < 40
+            ? 'seviye-sari'
+            : 'seviye-yesil';
+      const oranSatiri =
+        res.birlesikOran !== null
+          ? `<p><strong>Erişkin Balthazard Birleşik Engel Oranı:</strong> <strong>%${res.birlesikOran}</strong> · Evde Bakım (≥%50 + Tam Bağımlı): <strong>${res.evdeBakimUygun ? 'Uygun' : 'Koşul sağlanmadı'}</strong> · ÖTV İstisnası (≥%90): <strong>${res.otvIstisnasiUygun ? 'Uygun' : 'Eşik altı'}</strong></p>`
+          : '';
+      const adimHtml = res.adimlar.length
+        ? '<ul>' + res.adimlar.map((a) => `<li>${escHtml(a)}</li>`).join('') + '</ul>'
+        : '';
+
+      kart.innerHTML = `<div class="sonuc-kutu ${seviye}">
+        <p><strong>Geçiş Takvimi:</strong> ${
+          res.gecisEvresi === 'aktif-pencere-3ay'
+            ? 'AKTİF BAŞVURU PENCERESİ (18 yaşa &lt;3 ay kaldı — ÇÖZGER Madde 11/6 uyarınca erişkin kurula şimdiden başvurulabilir!)'
+            : res.gecisEvresi === 'eriskin-donem'
+              ? '18 yaş dolmuş (Erişkin Engellilik Yönetmeliği rejimi)'
+              : res.gecisEvresi === 'hazirlik'
+                ? 'Hazırlık evresi (&lt;17 yaş 9 ay; devir epikrizi ve psikometrik arşiv hazırlığı)'
+                : 'Yaş girilmedi'
+        }</p>
+        ${oranSatiri}
+        ${adimHtml}
+        <p>${escHtml(res.ehliyetOnerisi)}</p>
+      </div>`;
+      notEl.textContent = res.gecisNotu;
+    }
+
+    for (const sel of ['#gecis-yas', '#gecis-oranlar']) {
+      $(sel)?.addEventListener('input', guncelleGecis);
+    }
+    $('#gecis-tam-bagimli')?.addEventListener('change', guncelleGecis);
+    $('#gecis-ehliyet')?.addEventListener('change', guncelleGecis);
+    $('#gecis-kopyala')?.addEventListener('click', () =>
+      panoyaKopyala($('#gecis-not-cikti'), $('#gecis-kopya-durum'))
+    );
+    $('#gecis-sifirla')?.addEventListener('click', () => {
+      if ($('#gecis-yas')) $('#gecis-yas').value = '';
+      if ($('#gecis-oranlar')) $('#gecis-oranlar').value = '';
+      if ($('#gecis-tam-bagimli')) $('#gecis-tam-bagimli').checked = false;
+      if ($('#gecis-ehliyet')) $('#gecis-ehliyet').value = 'belirsiz';
+      if ($('#gecis-kopya-durum')) $('#gecis-kopya-durum').textContent = '';
+      guncelleGecis();
+    });
+    guncelleGecis();
+
+    // PUSULA (6 SENARYO)
+    const pusulaEl = $('#pusula-listesi');
+    if (pusulaEl) {
+      pusulaEl.innerHTML = PUSULA_SENARYOLARI_6.map(
+        (p, idx) =>
+          `<button type="button" class="kart" data-go="${escHtml(p.hedef)}">
+            <span class="kart-no">0${idx + 1}</span>
+            <span class="kart-govde">
+              <span class="kart-baslik">${escHtml(p.baslik)}</span>
+              <span class="kart-slogan">${escHtml(p.ozet)}</span>
+            </span>
+          </button>`
+      ).join('');
+      for (const b of Array.from(pusulaEl.querySelectorAll('[data-go]'))) {
+        b.addEventListener('click', () => git(b.getAttribute('data-go')));
+      }
+    }
+
+    // 12 VAKA SINAVI (Sıfır localStorage kaydı)
+    const vakaEl = $('#vaka-listesi');
+    const skorEl = $('#test-skor');
+    const yanitlar = new Map();
+
+    function cizVakalar() {
+      if (!vakaEl) return;
+      const HARF = ['A', 'B', 'C', 'D'];
+      vakaEl.innerHTML = VAKA_SORULARI_12.map((v, idx) => {
+        const secilen = yanitlar.has(v.id) ? yanitlar.get(v.id) : null;
+        const seceneklerHtml = v.secenekler
+          .map((s, sIdx) => {
+            let sinif = 'vaka-secenek';
+            if (secilen !== null) {
+              if (sIdx === v.dogru) sinif += ' dogru';
+              else if (sIdx === secilen) sinif += ' yanlis';
+            }
+            return `<button type="button" class="${sinif}" data-vaka="${escHtml(v.id)}" data-secenek="${sIdx}"><strong>${HARF[sIdx]})</strong> ${escHtml(s)}</button>`;
+          })
+          .join('');
+        const aciklamaHtml =
+          secilen !== null
+            ? `<div class="vaka-aciklama"><strong>${secilen === v.dogru ? 'Doğru.' : 'Yanlış.'}</strong> ${escHtml(v.aciklama)} · <a href="https://doi.org/${escHtml(v.doi)}" target="_blank" rel="noopener noreferrer">DOI: ${escHtml(v.doi)}</a></div>`
+            : '';
+        return `<article class="vaka-kart">
+          <p class="ust-etiket">Vaka ${idx + 1} / 12 · ${escHtml(v.modul)}</p>
+          <p><strong>${escHtml(v.soru)}</strong></p>
+          <div class="vaka-secenekler">${seceneklerHtml}</div>
+          ${aciklamaHtml}
+        </article>`;
+      }).join('');
+
+      let dogruSayisi = 0;
+      for (const v of VAKA_SORULARI_12) {
+        if (yanitlar.get(v.id) === v.dogru) dogruSayisi += 1;
+      }
+      if (skorEl) skorEl.textContent = `Skor: ${dogruSayisi} / ${VAKA_SORULARI_12.length}`;
+
+      for (const btn of Array.from(vakaEl.querySelectorAll('[data-secenek]'))) {
+        btn.addEventListener('click', () => {
+          const vId = btn.getAttribute('data-vaka');
+          const sIdx = Number(btn.getAttribute('data-secenek'));
+          yanitlar.set(vId, sIdx);
+          cizVakalar();
+        });
+      }
+    }
+    cizVakalar();
+    $('#test-sifirla')?.addEventListener('click', () => {
+      yanitlar.clear();
+      cizVakalar();
+    });
+
+    // 25 DOI KAYNAKÇA
+    const kaynakcaEl = $('#kaynakca-listesi');
+    if (kaynakcaEl) {
+      kaynakcaEl.innerHTML = KAYNAKCA_25.map(
+        (k) =>
+          `<li>${escHtml(k.atif)} <a href="https://doi.org/${escHtml(k.doi)}" target="_blank" rel="noopener noreferrer">https://doi.org/${escHtml(k.doi)}</a></li>`
+      ).join('');
+    }
+
+    uygulaRota();
+
+    // Çevrimdışı PWA Service Worker kaydı
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && /^https?:$/i.test(location.protocol || '')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
 
   globalThis.CRSMevzuat = {

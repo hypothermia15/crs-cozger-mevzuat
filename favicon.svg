@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ÇÖZGER ve Adli ÇRS Pusulası simgesi">
+  <rect width="64" height="64" rx="14" fill="#273ba8"/>
+  <line x1="32" y1="14" x2="32" y2="48" stroke="#f6f5f2" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="16" y1="22" x2="48" y2="22" stroke="#f6f5f2" stroke-width="3" stroke-linecap="round"/>
+  <path d="M16 22 L11 35 H21 Z" fill="none" stroke="#ecc86c" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M48 22 L43 35 H53 Z" fill="none" stroke="#7ad39d" stroke-width="2.4" stroke-linejoin="round"/>
+  <line x1="23" y1="48" x2="41" y2="48" stroke="#f6f5f2" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

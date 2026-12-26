@@ -1,0 +1,19 @@
+{
+  "name": "ÇÖZGER, RAM / BEP ve Adli ÇRS Mevzuat & Kurul Pusulası",
+  "short_name": "ÇÖZGER & Adli ÇRS",
+  "description": "Sıfır hasta verisi kaydeden ÇÖZGER sağlık kurulu, tek sayfa A4 okul/BEP yönlendirme, TCK 31–33 adli ÇRS ve 18 yaş erişkin geçiş karar destek aracı.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#273ba8",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
