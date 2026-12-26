@@ -1,0 +1,26 @@
+name: Mevzuat Motoru, KVKK ve Regresyon Dogrulamasi
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dogrula:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: JS Sozdizimi, Mevzuat Motoru Birim Testleri ve KVKK/DOM/A4 Regresyonu
+        run: |
+          node --check rehber.js
+          node --check sw.js
+          node --test .tests/engine.test.mjs
+          npm install --prefix .tests --no-save --no-package-lock --ignore-scripts linkedom@0.18.15
+          node .tests/regression.mjs

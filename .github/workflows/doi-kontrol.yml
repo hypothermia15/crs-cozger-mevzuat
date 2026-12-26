@@ -1,0 +1,23 @@
+name: DOI Dogrulama
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'rehber.js'
+      - 'README.md'
+      - 'CITATION.cff'
+      - '.github/workflows/doi-kontrol.yml'
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  doi:
+    uses: hypothermia15/hypothermia15/.github/workflows/doi-kontrol.yml@main
