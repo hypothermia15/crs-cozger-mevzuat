@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "Bu açık erişimli ÇÖZGER, RAM / BEP ve Adli ÇRS Mevzuat & Kurul Pusulası aracını akademik eğitim veya klinik karar destek çalışmalarında kullanırsanız lütfen aşağıdaki şekilde atıf yapınız."
+title: "ÇÖZGER, RAM / BEP ve Adli ÇRS Mevzuat & Kurul Pusulası"
+abstract: >-
+  Çocuk ve ergen ruh sağlığı uzmanları ve asistan hekimleri için sıfır hasta
+  verisi kaydeden (KVKK uyumlu), çevrimdışı çalışabilen açık kaynaklı mevzuat,
+  sağlık kurulu ve adli karar destek aracı. ÇÖZGER (RG 30692) çoklu alan ve
+  Ek-1/Ek-3 karar masası, MEB RAM/BEP/Evde Eğitim ve tek sayfa A4 Veli & Okul
+  Rehberlik Yönlendirme Formu, TCK md. 31-33 sağır-dilsiz +3 yaş adli
+  değerlendirme ile 5395 ÇKK md. 5 tedbirleri, 18 yaş Balthazard ve TMK md.
+  405/419 geçiş köprüsü, 12 vaka sınavı ve 25 hakemli DOI içerir.
+type: software
+authors:
+  - family-names: Usta
+    given-names: Miraç Barış
+    affiliation: "Ondokuz Mayıs Üniversitesi Tıp Fakültesi, Çocuk ve Ergen Ruh Sağlığı ve Hastalıkları Anabilim Dalı"
+    orcid: "https://orcid.org/0000-0002-1573-3165"
+repository-code: "https://github.com/hypothermia15/crs-cozger-mevzuat"
+url: "https://hypothermia15.github.io/crs-cozger-mevzuat/"
+license: CC-BY-NC-SA-4.0
+version: "2026.12"
+date-released: "2026-12-26"
+keywords:
+  - child-and-adolescent-psychiatry
+  - cozger
+  - special-education
+  - forensic-psychiatry
+  - transition-to-adulthood
+  - clinical-decision-support
