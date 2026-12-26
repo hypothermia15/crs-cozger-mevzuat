@@ -453,3 +453,28 @@ test('test_adli_no_unverified_dogrulandi_and_tck32_eski_rapor_guards_plus_baltha
   assert.equal(yuzdeli.gecerli, true);
   assert.equal(yuzdeli.birlesikOran, 70);
 });
+
+test('test_cozger_sureli_crossing_18_appends_madde_11_6_ceiling', () => {
+  // 16,5 yas + 2 yil sureli -> 18,5 > 18 oldugundan Madde 11/6 uyarinca 18. yas gununde sona erecegi belirtilmeli
+  const tasanSureli = M.degerlendirCozgerKurul({
+    yasMetin: '16,5',
+    alanlar: { bilissel: 2, crs: 0, dil: 0, diger: 0 },
+    ek1Secili: ['ek1-bilissel'],
+    sureTipi: 'sureli',
+    sureYil: '2',
+  });
+  assert.equal(tasanSureli.gecerli, true);
+  assert.match(tasanSureli.kurulNotu, /Önerilen Rapor Geçerlilik Süresi:.*18 yaş.*Madde 11\/6/i);
+  assert.ok(tasanSureli.uyarilar.some((u) => /Madde 11\/6/.test(u) && /18/.test(u)));
+
+  // 10 yas + 2 yil sureli -> 12 <= 18 oldugundan 18 yas tavan eklemesi yapilmamali
+  const tasmayan = M.degerlendirCozgerKurul({
+    yasMetin: '10',
+    alanlar: { bilissel: 2, crs: 0, dil: 0, diger: 0 },
+    ek1Secili: ['ek1-bilissel'],
+    sureTipi: 'sureli',
+    sureYil: '2',
+  });
+  assert.equal(tasmayan.gecerli, true);
+  assert.ok(!/Önerilen Rapor Geçerlilik Süresi:.*18 yaş/i.test(tasmayan.kurulNotu));
+});

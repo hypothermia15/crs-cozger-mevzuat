@@ -172,6 +172,20 @@ for (const [sorgu, beklenenView] of [
   input('#ara', '');
 }
 
+// Escape tuşu ve dış tıklama ile #arama-sonuclari kapanmalı
+input('#ara', 'ÖKGV');
+assert.equal($('#arama-sonuclari').hidden, false);
+const escEvent = new window.Event('keydown', { bubbles: true });
+escEvent.key = 'Escape';
+$('#ara').dispatchEvent(escEvent);
+assert.equal($('#arama-sonuclari').hidden, true, 'Escape tuşu arama sonuçlarını kapatmalı');
+
+input('#ara', 'Balthazard');
+assert.equal($('#arama-sonuclari').hidden, false);
+document.body.dispatchEvent(new window.Event('click', { bubbles: true }));
+assert.equal($('#arama-sonuclari').hidden, true, 'Arama alanı dışına tıklama sonuçları kapatmalı');
+input('#ara', '');
+
 $('[data-set-theme="dark"]').click();
 assert.equal(document.documentElement.dataset.theme, 'dark');
 $('#yazi-buyut').click();
@@ -181,11 +195,19 @@ assert.equal(document.documentElement.dataset.font, 'normal');
 
 const kayitOncesiSayi = storageKayitlari.length;
 
-// 3. Modül 1 (ÇÖZGER): Klinik şablon + çoklu alan + yaş 18 sınırı + sıfırlama
+// 3. Modül 1 (ÇÖZGER): Klinik şablon aria-pressed + çoklu alan + yaş 18 sınırı + sıfırlama
 go('#/cozger-kurul');
 assert.match(text('#cozger-not-cikti'), /VERİ BEKLENİYOR/i);
+assert.equal($('[data-cozger-sablon="zy-hafif"]').getAttribute('aria-pressed'), 'false');
 $('[data-cozger-sablon="zy-hafif"]').click();
+assert.equal($('[data-cozger-sablon="zy-hafif"]').getAttribute('aria-pressed'), 'true');
+assert.equal($('[data-cozger-sablon="osb"]').getAttribute('aria-pressed'), 'false');
 input('#cozger-alan-crs', '1', 'change');
+assert.equal(
+  $('[data-cozger-sablon="zy-hafif"]').getAttribute('aria-pressed'),
+  'false',
+  'Alan elle değiştirildiğinde şablon aria-pressed=false olmalı'
+);
 input('#cozger-yas', '8,5');
 assert.match(text('#cozger-sonuc-kart'), /Hafif düzeyde özel gereksinimi vardır/);
 assert.match(text('#cozger-sonuc-kart'), /%40–49/);
@@ -196,7 +218,10 @@ assert.match(navigator.clipboard.sonKopyalanan, /Hafif düzeyde özel gereksinim
 // 18 yaş girildiğinde kapalı kalmalı (.seviye-sari uyarısı)
 input('#cozger-yas', '18');
 assert.ok($('#cozger-sonuc-kart .seviye-sari'), '18 yaş ÇÖZGER girişi sarı uyarı üretmeli');
+$('[data-cozger-sablon="osb"]').click();
+assert.equal($('[data-cozger-sablon="osb"]').getAttribute('aria-pressed'), 'true');
 $('#cozger-sifirla').click();
+assert.equal($('[data-cozger-sablon="osb"]').getAttribute('aria-pressed'), 'false');
 assert.match(text('#cozger-not-cikti'), /VERİ BEKLENİYOR/i);
 
 // 4. Modül 2 (RAM / BEP / Evde Eğitim & A4 Veli-Okul Rehberlik Yönlendirme Formu)
@@ -292,13 +317,24 @@ assert.equal(pusulaKartlar.length, 6);
 pusulaKartlar[3].click();
 assert.equal($('.view.aktif')?.id, 'v-adli-crs');
 
+let sonOdaklananEl = null;
+const origFocus = window.HTMLElement.prototype.focus;
+window.HTMLElement.prototype.focus = function (...args) {
+  sonOdaklananEl = this;
+  if (typeof origFocus === 'function') return origFocus.apply(this, args);
+};
+
 go('#/test');
-const vakaKartlar = all('.vaka-kart');
-assert.equal(vakaKartlar.length, 12);
+assert.equal(all('.vaka-kart').length, 12);
 ctx.CRSMevzuat.VAKA_SORULARI_12.forEach((v, idx) => {
-  const secenekBtn = vakaKartlar[idx].querySelectorAll('[data-secenek]')[v.dogru];
+  const canliKartlar = all('.vaka-kart');
+  const secenekBtn = canliKartlar[idx].querySelectorAll('[data-secenek]')[v.dogru];
   assert.ok(secenekBtn, `Vaka ${v.id} doğru seçenek düğmesi eksik`);
+  sonOdaklananEl = null;
   secenekBtn.click();
+  assert.ok(sonOdaklananEl, `Vaka ${v.id} yeniden çizim sonrası klavye odağını korumalı`);
+  assert.equal(sonOdaklananEl.getAttribute('data-vaka'), v.id);
+  assert.equal(sonOdaklananEl.getAttribute('data-secenek'), String(v.dogru));
 });
 assert.match(text('#test-skor'), /12\s*\/\s*12/);
 assert.equal(storageKayitlari.length, kayitOncesiSayi, 'Vaka sınavı yanıtları localStorage içine yazılamaz');

@@ -830,10 +830,18 @@
       );
     }
 
+    const sureSayi = sureYil ? parseKlinikSayi(sureYil) : null;
+    const sureOnSekizAsiyor = sureTipi === 'sureli' && yas !== null && sureSayi !== null && yas + sureSayi > 18;
+    if (sureOnSekizAsiyor && !eriskinGecisPenceresi) {
+      uyarilar.push(
+        'ÇÖZGER Madde 11/6 (18 Yaş Tavanı): Önerilen süreli rapor süresi 18 yaş sınırını aşmaktadır; ÇÖZGER raporu süreli düzenlense dahi 18 yaş dolduğunda kendiliğinden geçersiz olur (18 yaşa <3 ay kala erişkin engelli sağlık kuruluna başvurulmalıdır).'
+      );
+    }
+
     const sureMetni =
       sureTipi === 'surekli'
         ? 'Sürekli (ancak ÇÖZGER Madde 11/6 uyarınca 18 yaş dolduğunda sona erer)'
-        : `Süreli (${sureYil ? `${sureYil} yıl` : 'kurulca belirlenecek süre'}; bitime <6 ay kala yenileme başvurusu yapılabilir — Madde 11/7)`;
+        : `Süreli (${sureYil ? `${sureYil} yıl` : 'kurulca belirlenecek süre'}; bitime <6 ay kala yenileme başvurusu yapılabilir — Madde 11/7${sureOnSekizAsiyor ? '; ancak 18 yaş sınırını aştığından ÇÖZGER Madde 11/6 uyarınca 18 yaş dolduğunda sona erer' : ''})`;
 
     const satirlar = [
       '[ÇÖZGER SAĞLIK KURULU ÖN HAZIRLIK NOTU — KİMLİKSİZ TASLAK]',
@@ -1708,11 +1716,14 @@
     const araInput = $('#ara');
     const araSonuc = $('#arama-sonuclari');
     if (araInput && araSonuc) {
+      const kapatArama = () => {
+        araSonuc.innerHTML = '';
+        araSonuc.hidden = true;
+      };
       araInput.addEventListener('input', () => {
         const q = normTr(araInput.value.trim());
         if (!q) {
-          araSonuc.innerHTML = '';
-          araSonuc.hidden = true;
+          kapatArama();
           return;
         }
         const eslesen = ARAMA_DIZINI.filter(
@@ -1734,11 +1745,29 @@
           b.addEventListener('click', () => {
             const h = b.getAttribute('data-go');
             araInput.value = '';
-            araSonuc.innerHTML = '';
-            araSonuc.hidden = true;
+            kapatArama();
             git(h);
           });
         }
+      });
+      const escDinleyici = (e) => {
+        if (e.key === 'Escape' && !araSonuc.hidden) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          araInput.value = '';
+          kapatArama();
+          if (typeof araInput.focus === 'function') araInput.focus();
+        }
+      };
+      araInput.addEventListener('keydown', escDinleyici);
+      araSonuc.addEventListener('keydown', escDinleyici);
+      document.addEventListener('click', (e) => {
+        if (araSonuc.hidden) return;
+        const hedef = e.target;
+        const iceride =
+          hedef === araInput ||
+          hedef === araSonuc ||
+          (hedef && typeof hedef.closest === 'function' && Boolean(hedef.closest('.ara')));
+        if (!iceride) kapatArama();
       });
     }
 
@@ -1800,8 +1829,16 @@
     if (sablonCiplerEl) {
       sablonCiplerEl.innerHTML = COZGER_SABLONLAR_10.map(
         (s) =>
-          `<button type="button" class="cip" data-cozger-sablon="${escHtml(s.id)}">${escHtml(s.ad)}</button>`
+          `<button type="button" class="cip" aria-pressed="false" data-cozger-sablon="${escHtml(s.id)}">${escHtml(s.ad)}</button>`
       ).join('');
+    }
+
+    function temizleSablonSecimi() {
+      for (const b of all('#cozger-sablon-cipler .cip')) {
+        b.classList.remove('aktif');
+        b.setAttribute('aria-pressed', 'false');
+      }
+      if (sablonNotEl) sablonNotEl.textContent = '';
     }
 
     function guncelleCozger() {
@@ -1857,7 +1894,9 @@
           const sablon = COZGER_SABLONLAR_10.find((s) => s.id === id);
           if (!sablon) return;
           for (const b of Array.from(sablonCiplerEl.querySelectorAll('.cip'))) {
-            b.classList.toggle('aktif', b === btn);
+            const aktifMi = b === btn;
+            b.classList.toggle('aktif', aktifMi);
+            b.setAttribute('aria-pressed', aktifMi ? 'true' : 'false');
           }
           $('#cozger-alan-bilissel').value = String(sablon.alanlar.bilissel);
           $('#cozger-alan-crs').value = String(sablon.alanlar.crs);
@@ -1876,11 +1915,18 @@
     for (const sel of ['#cozger-yas', '#cozger-sure-yil']) {
       $(sel)?.addEventListener('input', guncelleCozger);
     }
-    for (const sel of ['#cozger-sure-tipi', ...alanSeciciler]) {
-      $(sel)?.addEventListener('change', guncelleCozger);
+    $('#cozger-sure-tipi')?.addEventListener('change', guncelleCozger);
+    for (const sel of alanSeciciler) {
+      $(sel)?.addEventListener('change', () => {
+        temizleSablonSecimi();
+        guncelleCozger();
+      });
     }
     for (const cb of all('[data-ek1-kutu]')) {
-      cb.addEventListener('change', guncelleCozger);
+      cb.addEventListener('change', () => {
+        temizleSablonSecimi();
+        guncelleCozger();
+      });
     }
     $('#cozger-kopyala')?.addEventListener('click', () =>
       panoyaKopyala($('#cozger-not-cikti'), $('#cozger-kopya-durum'))
@@ -1893,8 +1939,7 @@
         if ($(sel)) $(sel).value = '0';
       }
       for (const cb of all('[data-ek1-kutu]')) cb.checked = false;
-      for (const b of all('#cozger-sablon-cipler .cip')) b.classList.remove('aktif');
-      if (sablonNotEl) sablonNotEl.textContent = '';
+      temizleSablonSecimi();
       if ($('#cozger-kopya-durum')) $('#cozger-kopya-durum').textContent = '';
       guncelleCozger();
     });
@@ -2270,7 +2315,7 @@
     const skorEl = $('#test-skor');
     const yanitlar = new Map();
 
-    function cizVakalar() {
+    function cizVakalar(odakVakaId = null, odakSecenekIdx = null) {
       if (!vakaEl) return;
       const HARF = ['A', 'B', 'C', 'D'];
       vakaEl.innerHTML = VAKA_SORULARI_12.map((v, idx) => {
@@ -2282,7 +2327,8 @@
               if (sIdx === v.dogru) sinif += ' dogru';
               else if (sIdx === secilen) sinif += ' yanlis';
             }
-            return `<button type="button" class="${sinif}" data-vaka="${escHtml(v.id)}" data-secenek="${sIdx}"><strong>${HARF[sIdx]})</strong> ${escHtml(s)}</button>`;
+            const basili = secilen === sIdx ? 'true' : 'false';
+            return `<button type="button" class="${sinif}" aria-pressed="${basili}" data-vaka="${escHtml(v.id)}" data-secenek="${sIdx}"><strong>${HARF[sIdx]})</strong> ${escHtml(s)}</button>`;
           })
           .join('');
         const aciklamaHtml =
@@ -2308,8 +2354,17 @@
           const vId = btn.getAttribute('data-vaka');
           const sIdx = Number(btn.getAttribute('data-secenek'));
           yanitlar.set(vId, sIdx);
-          cizVakalar();
+          cizVakalar(vId, sIdx);
         });
+      }
+
+      if (odakVakaId !== null && odakSecenekIdx !== null) {
+        const hedefBtn = Array.from(vakaEl.querySelectorAll('[data-secenek]')).find(
+          (b) => b.getAttribute('data-vaka') === String(odakVakaId) && b.getAttribute('data-secenek') === String(odakSecenekIdx)
+        );
+        if (hedefBtn && typeof hedefBtn.focus === 'function') {
+          hedefBtn.focus();
+        }
       }
     }
     cizVakalar();

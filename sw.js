@@ -1,6 +1,6 @@
 /* ÇÖZGER, RAM / BEP ve Adli ÇRS Mevzuat & Kurul Pusulası — Çevrimdışı PWA Service Worker
    Yalnızca kendi statik dosyalarını önbelleğe alır; hiçbir hasta/form verisi tutmaz. */
-const CACHE_NAME = 'crs-cozger-mevzuat-v2026-12-2';
+const CACHE_NAME = 'crs-cozger-mevzuat-v2026-12-3';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
